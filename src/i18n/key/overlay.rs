@@ -29,6 +29,8 @@ keys!(
         /// 「另存为」——与快捷键页的 `KeySave`（保存）区分。
         TipSave,
         TipQuickSave,
+        /// OCR 按钮气泡（pilot 恢复，四语均作「OCR」）。
+        TipOcr,
         /// 色块气泡（`{hex}`）。
         TipColorSwatch,
         /// 渐变色块气泡（`{from}` / `{to}`）。

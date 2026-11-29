@@ -94,6 +94,8 @@ fn action_label(action: Action) -> Option<O> {
         Action::Redo => Some(O::TipRedo),
         Action::Pin => Some(O::TipPin),
         Action::Longshot => Some(O::TipLongshot),
+        // OCR-3：OCR 常开，按钮只是可以被用户藏起来（EDT-16），提示文案与可用性无关
+        Action::Ocr => Some(O::TipOcr),
         Action::Copy => Some(O::TipCopy),
         Action::Save => Some(O::TipSave),
         Action::QuickSave => Some(O::TipQuickSave),
@@ -262,6 +264,7 @@ impl Overlay {
             Action::Tool(Tool::Ellipse) => self.tool_keys.ellipse,
             Action::Tool(Tool::Freehand) => self.tool_keys.freehand,
             Action::Longshot => self.longshot_key,
+            Action::Ocr => self.ocr_key,
             Action::Pin => self.pin_key,
             // 硬编码快捷键：与 `wndproc` 的按键分支保持一致
             Action::Undo => return Some("Ctrl+Z".into()),

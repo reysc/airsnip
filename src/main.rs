@@ -11,6 +11,7 @@ pub mod diagnose;
 pub mod editor;
 pub mod i18n;
 pub mod longshot;
+pub mod ocr; // OCR 恢复（pilot，原二期功能，ADR 0035 撤销后按 issue #219 以 fork 形式恢复本地识别）
 pub mod output;
 pub mod overlay;
 pub mod perf;

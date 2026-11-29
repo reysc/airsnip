@@ -63,6 +63,7 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         SlotCopy => "复制",
         SlotSave => "保存",
         SlotQuickSave => "快存",
+        SlotOcr => "OCR",
         ToolbarFooterHint => "工具栏上已无复制 / 保存按钮，Enter 仍复制、Ctrl+S 仍保存",
 
         KeyTabCapture => "截图",

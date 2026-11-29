@@ -84,6 +84,8 @@ impl super::Overlay {
             self.on_pin(); // PIN-1：贴选区
         } else if outputs && vk == self.longshot_key {
             self.on_longshot();
+        } else if outputs && vk == self.ocr_key {
+            self.on_ocr(); // OCR-3：OCR 常开（EDT-16：隐藏按钮不关掉这个键）
         } else if outputs && vk == self.fullscreen_key {
             // ADR 0040：F 全屏（鼠标键 / PrtScn 绑上去时也走这里）
             self.on_select_fullscreen();
@@ -218,6 +220,8 @@ impl super::Overlay {
             toolbar::Action::Pin => return self.on_pin(),
             // M4：长截图按钮 → 选区作为视口进入拼接（不复绘）
             toolbar::Action::Longshot => return self.on_longshot(),
+            // OCR-3：OCR 按钮 → 原图交给主线程识别（不复绘）
+            toolbar::Action::Ocr => return self.on_ocr(),
             // OUT-1：复制按钮 → 复制到剪贴板并关闭覆盖层（不复绘）
             toolbar::Action::Copy => return self.on_copy(),
             // OUT-2：保存按钮 → 弹另存为对话框并关闭覆盖层（不复绘）

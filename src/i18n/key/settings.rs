@@ -70,6 +70,8 @@ keys!(
         SlotCopy,
         SlotSave,
         SlotQuickSave,
+        /// OCR 按钮（工具栏页输出组；pilot 恢复，四语均作「OCR」）。
+        SlotOcr,
         /// 工具栏页脚注：文件组全隐时的提醒（EDT-16 R7）。
         ToolbarFooterHint,
 

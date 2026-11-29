@@ -39,6 +39,9 @@ pub struct HotkeyConfig {
     /// 长截图键虚拟键码（截图覆盖层内按下，默认 S = 0x53；无修饰键，与工具切换键同组；
     /// `UNBOUND` = 未启用）
     pub longshot_key: u32,
+    /// OCR 键虚拟键码（截图覆盖层内按下，默认 T = 0x54；无修饰键，与长截图键同组；
+    /// `UNBOUND` = 未启用，OCR-3；pilot 恢复，设置面板未恢复对应行，改键需手改配置文件）
+    pub ocr_key: u32,
     /// 保存（另存为对话框）键（OUT-2 / ADR 0041，默认 Ctrl+S）：覆盖层内按下，弹原生另存为对话框。
     /// 此前硬编码在 `overlay::wndproc`，0.13 起与其它键一同可配。
     pub save_key: u32,
@@ -71,6 +74,7 @@ impl Default for HotkeyConfig {
             border_key: 0x72,            // Ctrl+F3
             border_modifiers: 2,         // MOD_CONTROL
             longshot_key: 0x53,          // S
+            ocr_key: 0x54,               // T
             save_key: 0x53,              // Ctrl+S
             save_modifiers: 2,           // MOD_CONTROL
             quick_save_key: 0x53,        // Alt+S

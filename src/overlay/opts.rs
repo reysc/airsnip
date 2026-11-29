@@ -13,6 +13,8 @@ pub struct OverlayOpts {
     pub tool_keys: crate::settings::ToolKeys,
     /// 长截图键（默认 S，设置面板可改）。
     pub longshot_key: u32,
+    /// OCR 键（默认 T，OCR-3；pilot 恢复）：OCR 常开，是否出现按钮由工具栏可见性管。
+    pub ocr_key: u32,
     /// 全屏键（ADR 0040，默认 F）：光标所在显示器的整屏作为选区。
     pub fullscreen_key: u32,
     /// 上次区域键（ADR 0040，默认 R）：复用上次框选区域。

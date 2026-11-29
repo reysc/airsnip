@@ -169,6 +169,7 @@ pub fn render(pixmap: &mut Pixmap, bar: &Toolbar, state: &State, p: &Palette) {
             Action::Redo => draw_icon(pixmap, Icon::Redo, *r, if state.can_redo { p.icon } else { p.icon_dim }),
             Action::Pin => draw_icon(pixmap, Icon::Pin, *r, p.icon),
             Action::Longshot => draw_icon(pixmap, Icon::Longshot, *r, p.icon),
+            Action::Ocr => draw_icon(pixmap, Icon::Ocr, *r, p.icon),
             Action::Copy => draw_icon(pixmap, Icon::Copy, *r, p.icon),
             Action::Save => draw_icon(pixmap, Icon::Save, *r, p.icon),
             // OUT-2 / ADR 0041：快速保存（箭头落入托盘，与磁盘图标区分）

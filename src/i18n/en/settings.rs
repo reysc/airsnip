@@ -64,6 +64,7 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         SlotCopy => "Copy",
         SlotSave => "Save",
         SlotQuickSave => "Quick save",
+        SlotOcr => "OCR",
         ToolbarFooterHint => "Copy / Save hidden; Enter copies, Ctrl+S saves",
 
         KeyTabCapture => "Capture",

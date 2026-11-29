@@ -26,6 +26,7 @@ pub(in crate::i18n) fn overlay(k: crate::i18n::OverlayKey) -> &'static str {
         TipCopy => "Copy",
         TipSave => "Save as\u{2026}",
         TipQuickSave => "Quick save",
+        TipOcr => "OCR",
         TipColorSwatch => "#{hex} \u{b7} double-click to change",
         TipGradientSwatch => "#{from} \u{2192} #{to} \u{b7} double-click to switch",
         TipRadius => "Corner radius \u{b7} drag to adjust",

@@ -21,6 +21,7 @@ impl Overlay {
             palette,
             tool_keys,
             longshot_key,
+            ocr_key,
             fullscreen_key,
             last_area_key,
             save_key,
@@ -130,6 +131,7 @@ impl Overlay {
             fade_step: 0,
             tool_keys,
             longshot_key,
+            ocr_key,
             fullscreen_key,
             last_area_key,
             // 保存 / 快速保存（OUT-2 / ADR 0041）：键位、配置、在途与提示收在一个字段里

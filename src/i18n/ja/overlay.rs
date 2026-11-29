@@ -26,6 +26,7 @@ pub(in crate::i18n) fn overlay(k: crate::i18n::OverlayKey) -> &'static str {
         TipCopy => "コピー",
         TipSave => "名前を付けて保存",
         TipQuickSave => "クイック保存",
+        TipOcr => "OCR",
         TipColorSwatch => "#{hex} · ダブルクリックで色を変更",
         TipGradientSwatch => "#{from} → #{to} · ダブルクリックで切り替え",
         TipRadius => "角丸 · ドラッグで調整",

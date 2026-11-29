@@ -67,6 +67,8 @@ pub(super) fn on_keydown(overlay: &mut Overlay, hwnd: HWND, wparam: WPARAM) -> L
         k if k == overlay.pin_key && !overlay.locked_selection => overlay.on_pin(),
         // 长截图键（默认 S，设置面板可改）：当前选区作为滚动视口（M4）
         k if k == overlay.longshot_key && !overlay.locked_selection => overlay.on_longshot(),
+        // OCR 键（默认 T，OCR-3）：OCR 常开；清空为「未设置」即失效
+        k if k == overlay.ocr_key && !overlay.locked_selection => overlay.on_ocr(),
         // 快速选区键（ADR 0040，默认 F / R）：仅在没有选区时生效，
         // 有效条件（选区 / 贴图编辑模式）在方法内部判
         k if k == overlay.fullscreen_key && !overlay.locked_selection => overlay.on_select_fullscreen(),
@@ -113,6 +115,7 @@ pub(super) fn on_syskeydown(overlay: &mut Overlay, hwnd: HWND, msg: u32, wparam:
     let action = !overlay.locked_selection
         && (vk == overlay.pin_key
             || vk == overlay.longshot_key
+            || vk == overlay.ocr_key
             || vk == overlay.fullscreen_key
             || vk == overlay.last_area_key);
     if alt_down || overlay.is_editing_text() || !action {

@@ -63,6 +63,7 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         SlotCopy => "コピー",
         SlotSave => "保存",
         SlotQuickSave => "クイック保存",
+        SlotOcr => "OCR",
         ToolbarFooterHint => "コピー / 保存ボタンは非表示。Enter でコピー、Ctrl+S で保存できます",
 
         KeyTabCapture => "撮影",

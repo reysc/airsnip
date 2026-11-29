@@ -183,6 +183,39 @@ fn migrate_swatches(raw: Vec<[u8; 4]>) -> [[u8; 4]; crate::editor::SOLID_COUNT] 
     }
 }
 
+/// OCR（OCR-1，ADR 0022；pilot 恢复）：可选能力。
+/// OCR **没有总开关**（issue #143）：常开、首次触发才初始化 WinRT，
+/// 界面上出不出现按钮交给「工具栏可见性」；不想用就把 OCR 键清空。
+/// pilot 范围：设置面板未恢复「OCR」页，改这两项需手改配置文件。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct OcrConfig {
+    /// 识别成功后自动写剪贴板（默认关，OCR-10）。
+    pub auto_copy: bool,
+    /// 识别语言：`auto` 跟随系统首选，否则为 BCP-47 标签（如 `zh-Hans-CN`）。
+    pub language: String,
+}
+
+/// 识别语言「跟随系统」的配置值。
+pub const OCR_LANG_AUTO: &str = "auto";
+
+impl Default for OcrConfig {
+    fn default() -> Self {
+        Self {
+            auto_copy: false,
+            language: OCR_LANG_AUTO.to_string(),
+        }
+    }
+}
+
+impl OcrConfig {
+    /// 识别语言标签：`None` 表示跟随系统首选语言（`auto`）。
+    pub fn language_tag(&self) -> Option<&str> {
+        let t = self.language.trim();
+        (!t.is_empty() && !t.eq_ignore_ascii_case(OCR_LANG_AUTO)).then_some(t)
+    }
+}
+
 /// 根配置。所有字段带默认值，旧配置文件缺字段时自动补齐。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -233,6 +266,8 @@ pub struct Config {
     pub name_style: NameStyle,
     /// 快速保存（OUT-2 / ADR 0041）：路径模板、格式、同名策略与通知 / 剪贴板开关。
     pub quick_save: QuickSaveConfig,
+    /// OCR（OCR-1；OCR 无总开关，见 `OcrConfig`；pilot 恢复）。
+    pub ocr: OcrConfig,
     /// 上次保存用的格式扩展名（OUT-2，运行时记忆）：保存对话框下次默认选中该格式。
     pub last_save_ext: Option<String>,
     /// 上次保存的目录（OUT-2，运行时记忆）：保存对话框下次的初始位置。
@@ -268,6 +303,7 @@ impl Default for Config {
             toolbar: ToolbarConfig::default(),
             name_style: NameStyle::DateTime,
             quick_save: QuickSaveConfig::default(),
+            ocr: OcrConfig::default(),
             last_save_ext: None,
             last_save_dir: None,
             longshot_max_height: 30000,

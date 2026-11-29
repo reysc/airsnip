@@ -44,6 +44,7 @@ icon_table! {
     Redo => "toolbar/redo.svg",
     Pin => "toolbar/pin.svg",
     Longshot => "toolbar/longshot.svg",
+    Ocr => "toolbar/ocr.svg",
     Copy => "toolbar/copy.svg",
     Save => "toolbar/save.svg",
     // OUT-2 / ADR 0041：快速保存（箭头落入托盘，与「保存（另存为）」的磁盘图标区分开）

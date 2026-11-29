@@ -107,6 +107,8 @@ pub enum Action {
     Pin,
     /// M4：把当前选区作为滚动视口，进入长截图拼接（长截图键同效，默认 S）。
     Longshot,
+    /// OCR-3：把选区原图交给本地 OCR 识别（OCR 键同效，默认 T；pilot 恢复）。
+    Ocr,
     /// OUT-1：复制选区到剪贴板（Enter / Ctrl+C 同效）。
     Copy,
     /// OUT-2：按配置的目录与格式保存（Ctrl+S 同效）。
