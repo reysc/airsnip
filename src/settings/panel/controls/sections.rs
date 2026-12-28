@@ -78,6 +78,23 @@ pub(super) fn section_rows(
                 &mut y,
                 items,
             );
+            // 首屏快捷键提示（ADR 0057，issue #271）：纯视觉偏好，关掉不影响任何按键
+            push(
+                RowId::KeyHints,
+                RowKind::Toggle,
+                K::GeneralKeyHints.text(),
+                &mut y,
+                items,
+            );
+            // 屏幕吸色（issue #255 / ADR 0055，issue #281 加开关，默认开）：纯视觉偏好，
+            // 关掉后移动态不显示取色浮层，`C` / `Shift` / 方向键微调一并失效
+            push(
+                RowId::ColorPicker,
+                RowKind::Toggle,
+                K::GeneralColorPicker.text(),
+                &mut y,
+                items,
+            );
             // 长截图日志（SYS-9 / ADR 0046，issue #200）：日志**常开**，不设开关——
             // “先让用户去开个开关”只是把「不会设环境变量」换成「没开开关」，问题照旧。
             // 这里只给「把文件取出来」的入口；标签兼写隐私边界（不含密码 / 可删）。
@@ -118,9 +135,11 @@ pub(super) fn section_rows(
                 &mut y,
                 items,
             );
+            // 更新模式（SYS-7 / ADR 0061，issue #282）：三档下拉——关闭 / 仅检查并提示 / 后台静默更新。
+            // 行高不变（仍是 ROW_H），关于页本来就没竖向余量。
             push(
                 RowId::AutoCheckUpdate,
-                RowKind::Toggle,
+                RowKind::Select,
                 K::AboutAutoCheck.text(),
                 &mut y,
                 items,
@@ -277,6 +296,8 @@ mod tests {
             K::GeneralDoubleClickPin,
             K::GeneralWindowSnap,
             K::GeneralControlSnap,
+            K::GeneralKeyHints,
+            K::GeneralColorPicker,
             K::GeneralOpenLogFolder,
             K::SaveNotify,
             K::SaveAlsoCopy,

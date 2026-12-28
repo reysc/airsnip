@@ -26,6 +26,10 @@ keys!(
         GeneralDoubleClickPin,
         GeneralWindowSnap,
         GeneralControlSnap,
+        /// 首屏快捷键提示开关（ADR 0057 / issue #271）。
+        GeneralKeyHints,
+        /// 屏幕吸色开关（issue #281）。
+        GeneralColorPicker,
         GeneralOpenLogFolder,
         /// 通用页「打开日志文件夹」按钮文案（SYS-9）。
         GeneralOpenLogFolderBtn,
@@ -52,6 +56,7 @@ keys!(
         ToolLine,
         ToolEllipse,
         ToolFreehand,
+        ToolWatermark,
 
         // ── 工具栏元素（settings.toolbar.slot.*）──
         SlotColor1,
@@ -166,6 +171,10 @@ keys!(
         AboutLicenses,
         AboutCheckUpdate,
         AboutAutoCheck,
+        /// 更新模式下拉选项（ADR 0061 / issue #282）。
+        UpdateModeOff,
+        UpdateModeNotify,
+        UpdateModeSilent,
         AboutReward,
         AboutRewardLine1,
         AboutRewardLine2,
@@ -196,5 +205,27 @@ keys!(
         /// 创建设置窗口失败（`{e}`）。
         WindowCreateFailed,
         AutostartFailed,
+        /// 自启已建任务但回读发现没生效（`{reason}` 为具体原因，SYS-4 / issue #242）。
+        AutostartNotApplied,
+        /// 想关掉自启但没关掉（`{reason}` 为当前真实状态）。
+        AutostartStillEnabled,
+        /// 自启状态：关（无任务计划），SYS-4。
+        AutostartStateNotSet,
+        /// 自启状态：开（任务就绪，路径一致）。
+        AutostartStateOk,
+        /// 自启状态：任务被禁用（多为安全软件所为）。
+        AutostartStateDisabled,
+        /// 自启状态：任务路径失效（`{actual}` 任务记的，`{expected}` 当前）。
+        AutostartStatePathMismatch,
+        /// 自启状态：任务缺少「登录时」触发器。
+        AutostartStateNoLogonTrigger,
+        /// 自启任务里没有可用的启动命令。
+        AutostartStateNoCommand,
+        /// 查不到任务计划的真实状态（权限不足 / 服务不可用）。
+        AutostartStateQueryFailed,
+        /// 拿不到当前程序路径，不往任务里写坏路径。
+        AutostartStateNoExePath,
+        /// 建 / 删任务计划失败（权限不足 / 被策略限制）。
+        AutostartStateCommandFailed,
     }
 );

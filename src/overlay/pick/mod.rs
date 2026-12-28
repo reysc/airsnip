@@ -3,12 +3,12 @@
 //! 选中对象的包围框边缘。控制柄位置即曲线控制点 P1/P2（直线箭头时落在 1/3、2/3 处）。
 //!
 //! 「整块命中」与「按下目标」是两件事（ADR 0023）：`hit_object` 只用于对象级操作，
-//! 左键按下走 `pick_target`，它把命中结果分流为「绘制」或「移动 / 缩放」。
+//! 左键按下走 `pick_target`，它把命中结果分流为「绘制」「移动 / 缩放」或「Ctrl 复制」（ADR 0062）。
 //! 滚轮与属性调整在 `wheel`。
 
 use crate::editor::{Kind, Mode, Object, Point};
 
-use super::geometry::{SelRect, expand_rect};
+use super::geometry::{SelRect, expand_rect, union_rect};
 use super::objedit;
 use super::ui::Ui;
 
@@ -22,14 +22,28 @@ pub(in crate::overlay) const ACCENT: u8 = 26; // 主题蓝
 pub(in crate::overlay) const ACCENT_G: u8 = 115;
 pub(in crate::overlay) const ACCENT_B: u8 = 232;
 
-/// 选区内按下时的分流（ADR 0023 §1 / ADR 0036）：模式决定「画还是拖」，命中决定拖什么。
+/// 选区内按下时的分流（ADR 0023 §1、ADR 0036、ADR 0062）：模式决定「画还是拖」，
+/// 命中与修饰键决定拖什么。
 ///
+/// - `Ctrl` + 可复制对象（除水印外）：两种模式都 → 复制副本（ADR 0062）；
 /// - 移动态（没有待用工具）：命中对象 → 移该对象，空白 → 平移选区；
-/// - 绘制态：`Ctrl` / 选中对象框边 → 移该对象（ADR 0023 §2），其余命中对象内部 → 绘制，
-///   空白 → 绘制。
+/// - 绘制态：`Ctrl`（水印） / 选中对象框边 → 移该对象（ADR 0023 §2），
+///   其余命中对象内部 → 绘制，空白 → 绘制。
 ///
 /// 抽成纯函数是为了可测：`Overlay` 需要整屏抓图才能构造，`pick_target` 本身进不了单测。
-pub(super) fn inside_target(mode: Mode, hit: Option<usize>, on_frame_edge: bool, ctrl: bool) -> PickTarget {
+pub(super) fn inside_target(
+    mode: Mode,
+    hit: Option<usize>,
+    on_frame_edge: bool,
+    ctrl: bool,
+    copyable: bool,
+) -> PickTarget {
+    if ctrl
+        && copyable
+        && let Some(index) = hit
+    {
+        return PickTarget::ObjCopy(index);
+    }
     if mode.tool().is_none() {
         return match hit {
             Some(index) => PickTarget::ObjBody(index),
@@ -41,6 +55,12 @@ pub(super) fn inside_target(mode: Mode, hit: Option<usize>, on_frame_edge: bool,
         Some(index) => PickTarget::Inside(index),
         None => PickTarget::InsideEmpty,
     }
+}
+
+/// 是否支持 `Ctrl` 拖动复制（ADR 0062）：水印框恒等于选区、平铺拖不动，复制没有直观意义，
+/// 其余标注（含文本、编号 / 徽标）全部可复制。
+pub(super) fn is_copyable(obj: &Object) -> bool {
+    !matches!(obj.kind, Kind::Watermark { .. })
 }
 
 /// 手柄命中半径基准值（物理像素，经 `Ui` 缩放）。
@@ -102,7 +122,9 @@ pub(super) enum PickTarget {
     SelHandle(Handle),
     /// 平移整个选区：按住空格拖，或移动态下直接拖选区内空白（ADR 0036）。
     MoveSelection,
-    /// 对象本体（Ctrl 按下，或命中选中对象的包围框边缘）→ 移动该对象。
+    /// 对象本体（Ctrl 按下且可复制时）→ 拖出副本（ADR 0062）。
+    ObjCopy(usize),
+    /// 对象本体（命中选中对象的包围框边缘，或 Ctrl + 不可复制的水印）→ 移动该对象。
     ObjBody(usize),
     /// 命中对象内部但要走绘制通道：拖动 = 画新标注，无位移松手 = 选中该对象。
     Inside(usize),
@@ -117,7 +139,20 @@ pub(in crate::overlay) fn hit_frame_edge(obj: &Object, x: i32, y: i32, ui: Ui) -
     if matches!(obj.kind, Kind::Arrow { .. } | Kind::Line { .. }) {
         return false;
     }
-    let f = objedit::frame_of(obj);
+    // EDT-23 水印：包围框跟着角度转，先把鼠标逆旋转回本地框再判定。
+    // 仍用 AABB 的话，旋转 45° 时鼠标会拖到一个看不见的斜边上。
+    let (x, y, f) = if let Some(wf) = objedit::water_frame(obj) {
+        let p = crate::editor::water::unrotate_about(Point::new(x as f32, y as f32), wf.center, wf.angle);
+        let f = SelRect {
+            x: wf.bounds.x0.floor() as i32,
+            y: wf.bounds.y0.floor() as i32,
+            w: (wf.bounds.x1 - wf.bounds.x0).ceil() as i32,
+            h: (wf.bounds.y1 - wf.bounds.y0).ceil() as i32,
+        };
+        (p.x.round() as i32, p.y.round() as i32, f)
+    } else {
+        (x, y, objedit::frame_of(obj))
+    };
     let pick = pick_radius(ui);
     // 整块包围盒（含外扩）：小对象直接判定整块
     let (ox, oy) = (f.x - pick, f.y - pick);
@@ -165,6 +200,8 @@ pub(super) fn is_degenerate(obj: &Object) -> bool {
                 .sum();
             pts.len() < 2 || len < 2.0
         }
+        // EDT-23 水印：单击（没拖出尺寸）也会被 `commit_draft` 补成默认框，永不丢弃
+        Kind::Watermark { .. } => false,
     }
 }
 
@@ -237,7 +274,9 @@ impl super::Overlay {
         let on_frame_edge = self
             .selected
             .is_some_and(|i| self.doc.objects().get(i).is_some_and(|o| hit_frame_edge(o, x, y, ui)));
-        inside_target(self.effective_mode(), self.hit_object(x, y), on_frame_edge, ctrl)
+        let hit = self.hit_object(x, y);
+        let copyable = hit.is_some_and(|i| self.doc.objects().get(i).is_some_and(is_copyable));
+        inside_target(self.effective_mode(), hit, on_frame_edge, ctrl, copyable)
     }
 
     /// 有效模式（ADR 0036 / ADR 0028）：贴图编辑模式选区锁定，移动态无意义（挪不动），
@@ -249,15 +288,22 @@ impl super::Overlay {
         }
     }
 
-    /// 选中对象占据的像素区域。
+    /// 选中对象占据的像素区域（**含旋转手柄**）：所有「局部重绘」脏区都从这里长出来。
     pub(super) fn selected_clip(&self) -> Option<SelRect> {
-        let c = crate::render::bounds_to_clip(&self.selected_object()?.bounds());
-        Some(SelRect {
+        let obj = self.selected_object()?;
+        let c = crate::render::bounds_to_clip(&obj.bounds());
+        let own = SelRect {
             x: c.0,
             y: c.1,
             w: c.2 - c.0,
             h: c.3 - c.1,
-        })
+        };
+        // EDT-23 水印的旋转手柄站在框顶边外 20 基准像素，比通用手柄外扩量更远：
+        // 不并进来，拖缩放手柄改完框尺寸后屏上会留下一块旧手柄残影。
+        match objedit::rotate_grip_rect(obj, self.ui) {
+            Some(g) => union_rect(Some(own), Some(g)),
+            None => Some(own),
+        }
     }
 }
 
@@ -435,38 +481,92 @@ mod tests {
     fn mode_decides_draw_or_drag() {
         use crate::editor::{Mode, Tool};
         // 移动态：对象 → 移对象；空白 → 平移选区（绝不绘制）
-        assert_eq!(inside_target(Mode::Move, Some(3), false, false), PickTarget::ObjBody(3));
-        assert_eq!(inside_target(Mode::Move, None, false, false), PickTarget::MoveSelection);
+        assert_eq!(
+            inside_target(Mode::Move, Some(3), false, false, true),
+            PickTarget::ObjBody(3)
+        );
+        assert_eq!(
+            inside_target(Mode::Move, None, false, false, true),
+            PickTarget::MoveSelection
+        );
         // 绘制态：空白 → 绘制；对象内部 → 绘制（ADR 0023 §1）；Ctrl / 框边 → 移对象
         assert_eq!(
-            inside_target(Mode::Draw(Tool::Rect), None, false, false),
+            inside_target(Mode::Draw(Tool::Rect), None, false, false, true),
             PickTarget::InsideEmpty
         );
         assert_eq!(
-            inside_target(Mode::Draw(Tool::Rect), Some(1), false, false),
+            inside_target(Mode::Draw(Tool::Rect), Some(1), false, false, true),
             PickTarget::Inside(1)
         );
         assert_eq!(
-            inside_target(Mode::Draw(Tool::Rect), Some(1), false, true),
-            PickTarget::ObjBody(1),
-            "Ctrl + 对象本体应移对象"
+            inside_target(Mode::Draw(Tool::Rect), Some(1), false, true, true),
+            PickTarget::ObjCopy(1),
+            "Ctrl + 可复制对象本体应复制（ADR 0062）"
         );
         assert_eq!(
-            inside_target(Mode::Draw(Tool::Rect), Some(1), true, false),
+            inside_target(Mode::Draw(Tool::Rect), Some(1), true, true, true),
+            PickTarget::ObjCopy(1),
+            "Ctrl + 选中对象框边也复制（ADR 0062）"
+        );
+        assert_eq!(
+            inside_target(Mode::Move, Some(1), false, true, true),
+            PickTarget::ObjCopy(1),
+            "移动态 Ctrl + 对象本体也复制（ADR 0062）"
+        );
+        assert_eq!(
+            inside_target(Mode::Draw(Tool::Rect), Some(1), false, true, false),
+            PickTarget::ObjBody(1),
+            "水印不可复制，Ctrl + 本体保持移动"
+        );
+        assert_eq!(
+            inside_target(Mode::Draw(Tool::Rect), Some(1), true, false, true),
             PickTarget::ObjBody(1),
             "选中对象框边应可拖动"
         );
         // 每个工具都走同一套分流（不因工具类型而异）
         for t in Tool::ALL {
             assert_eq!(
-                inside_target(Mode::Draw(t), None, false, false),
+                inside_target(Mode::Draw(t), None, false, false, true),
                 PickTarget::InsideEmpty
             );
             assert_eq!(
-                inside_target(Mode::Draw(t), Some(2), false, false),
+                inside_target(Mode::Draw(t), Some(2), false, false, true),
                 PickTarget::Inside(2)
             );
+            assert_eq!(
+                inside_target(Mode::Draw(t), Some(2), false, true, true),
+                PickTarget::ObjCopy(2)
+            );
         }
+    }
+
+    /// 水印不支持 Ctrl 拖动复制（ADR 0062）：其余对象全部可复制。
+    #[test]
+    fn watermark_is_not_copyable() {
+        let rect = rect_like(Kind::Rect {
+            a: Point::new(0.0, 0.0),
+            b: Point::new(10.0, 10.0),
+            radius: 0.0,
+            filled: false,
+        });
+        assert!(is_copyable(&rect), "矩形应可复制");
+        let water = rect_like(Kind::Watermark {
+            a: Point::new(0.0, 0.0),
+            b: Point::new(10.0, 10.0),
+            angle: 0.0,
+            alpha: 0.4,
+            tile: false,
+            content: std::sync::Arc::new(crate::editor::WaterContent::Text {
+                text: std::sync::Arc::from("x"),
+                font_family: std::sync::Arc::from("Microsoft YaHei UI"),
+                bold: false,
+                italic: false,
+            }),
+            tune: crate::editor::water::DEFAULT_TUNE,
+            gap: crate::editor::water::TILE_GAP,
+            shift: Point::new(0.0, 0.0),
+        });
+        assert!(!is_copyable(&water), "水印不应可复制");
     }
 
     /// 命中半径随界面缩放放大（CAP-5）：100% 下 8px 外不命中，200% 下命中。

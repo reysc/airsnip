@@ -28,6 +28,8 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         GeneralDoubleClickPin => "Double-click selection: pin",
         GeneralWindowSnap => "Window snap",
         GeneralControlSnap => "Control-level snap",
+        GeneralKeyHints => "Shortcut hints",
+        GeneralColorPicker => "Color picker & magnifier",
         GeneralOpenLogFolder => "Long shot log (no passwords)",
         GeneralOpenLogFolderBtn => "Open log folder",
         LanguageFollowSystem => "Follow system",
@@ -49,6 +51,7 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         ToolLine => "Line",
         ToolEllipse => "Ellipse",
         ToolFreehand => "Freehand",
+        ToolWatermark => "Watermark",
 
         SlotColor1 => "Color 1",
         SlotColor2 => "Color 2",
@@ -145,6 +148,9 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         AboutLicenses => "Licenses",
         AboutCheckUpdate => "Version",
         AboutAutoCheck => "Check on startup",
+        UpdateModeOff => "Off",
+        UpdateModeNotify => "Check and notify",
+        UpdateModeSilent => "Silent background update",
         AboutReward => "Support this project",
         AboutRewardLine1 => "Built and maintained in spare time:",
         AboutRewardLine2 => "chasing OS changes, fixing bugs, adding features.",
@@ -170,6 +176,25 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         WindowCreateFailed => "Failed to create the settings window: {e}",
         AutostartFailed => {
             "Could not set up auto-start: the scheduled task could not be created or removed.\nCheck whether scheduled tasks are blocked by policy, or whether this account can manage them."
+        }
+        AutostartNotApplied => {
+            "Auto-start could not be enabled:\n{reason}\n\nCommon causes: security software disabled the startup entry, or the program moved. Toggle it off and on again to rebuild it with the current path."
+        }
+        AutostartStillEnabled => {
+            "Auto-start could not be disabled and is still on:\n{reason}\n\nTo disable it completely, delete the task named airsnip in Task Scheduler."
+        }
+        AutostartStateNotSet => "Off (no scheduled task)",
+        AutostartStateOk => "On (task ready, path matches)",
+        AutostartStateDisabled => "Task is disabled (possibly blocked by security software)",
+        AutostartStatePathMismatch => "Task path is stale (task runs {actual}, current is {expected})",
+        AutostartStateNoLogonTrigger => "Task is missing the at-logon trigger",
+        AutostartStateNoCommand => "Task has no usable launch command",
+        AutostartStateQueryFailed => {
+            "Could not read the task's real state (blocked by policy, or this account cannot query tasks)"
+        }
+        AutostartStateNoExePath => "Could not determine the current program path, so no auto-start task was written",
+        AutostartStateCommandFailed => {
+            "Could not create or remove the scheduled task (blocked by policy, or this account cannot manage tasks)"
         }
     }
 }

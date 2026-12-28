@@ -7,6 +7,7 @@
 
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::Input::Ime::ImmGetVirtualKey;
+use windows::Win32::UI::Input::KeyboardAndMouse::VK_SHIFT;
 use windows::Win32::UI::WindowsAndMessaging::DefWindowProcW;
 
 use super::super::Overlay;
@@ -42,6 +43,18 @@ pub(super) fn on_keydown(overlay: &mut Overlay, hwnd: HWND, wparam: WPARAM) -> L
     // 除 Esc 外的按键都解除取消待命（Esc 本身走下面的取消分支）
     if vk != 0x1B {
         overlay.clear_cancel_arm();
+    }
+    // Ctrl 按下即时刷新光标（ADR 0062）：悬停在可复制对象上不必移动鼠标就能看到复制光标
+    if matches!(vk, 0x11 | 0xA2 | 0xA3) {
+        overlay.apply_cursor_now(hwnd);
+        return LRESULT(0);
+    }
+    // 取色态（issue #255 / ADR 0055）：只拦 `C`（复制并退出）。
+    // Shift 的格式切换走 `WM_KEYUP`（`on_keyup`）——按住 Shift 会持续收到 KEYDOWN 自动重复，
+    // 在 KEYDOWN 里切会导致「按住不放就疯狂循环」，而 `Shift` 本来也不需要立即响应。
+    if vk == 0x43 && !ctrl_down() && overlay.picker_shown() {
+        overlay.copy_picker_color();
+        return LRESULT(0);
     }
     // 保存 / 快速保存（OUT-2 / ADR 0041）：带修饰键的组合键，**先于**无修饰键的覆盖层键判定
     // （否则 `Shift+S` 之类会被长截图键抢走）。提示可见期间只接受「收尾」。
@@ -89,6 +102,16 @@ pub(super) fn on_keydown(overlay: &mut Overlay, hwnd: HWND, wparam: WPARAM) -> L
         _ => {
             // 方向键微调（EDT-7 / CAP-2）：1px，Shift 5px；优先于工具切换键
             if let Some((dx, dy)) = crate::app::hotkey::arrow_step(vk, shift_down()) {
+                // 取色态（issue #255 / ADR 0055 §6）：方向键微调**采样点**而不是选中对象，
+                // 但**只在没有选区时**——框选完再按方向键仍平移选区、选中对象后仍移该对象
+                // （EDT-7 / CAP-2 原语义不许被取色抢掉，否则是行为回退）。
+                // 步进恒 1px：取色态 `Shift` 的职责只有切格式，
+                // 若这里也认 `Shift` 的 5px，按住 Shift 调完像素一松手格式就跟着跳。
+                if overlay.picker_nudges() {
+                    // `arrow_step` 在 Shift 下给 5px，取色态一律按 ±1 走
+                    overlay.nudge_picker(dx.signum(), dy.signum());
+                    return LRESULT(0);
+                }
                 overlay.nudge(dx, dy);
                 return LRESULT(0);
             }
@@ -100,6 +123,14 @@ pub(super) fn on_keydown(overlay: &mut Overlay, hwnd: HWND, wparam: WPARAM) -> L
         }
     }
     LRESULT(0)
+}
+
+/// `WM_KEYUP`：Shift 松开 = 切取色格式（issue #255 / ADR 0055）。
+/// 其余按键松开不消费——调用方已处理完其余键（空格 / PrintScreen）。
+pub(super) fn on_keyup(overlay: &mut Overlay, vk: u32) {
+    if vk == VK_SHIFT.0 as u32 && overlay.picker_shown() {
+        overlay.cycle_picker_format();
+    }
 }
 
 /// `WM_SYSKEYDOWN`：`F10` 是系统菜单键、`Alt+键` 也走这里。

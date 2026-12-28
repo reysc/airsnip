@@ -27,6 +27,8 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         GeneralDoubleClickPin => "空白をダブルクリック·ピン留め",
         GeneralWindowSnap => "ウィンドウ吸着",
         GeneralControlSnap => "コントロール単位の吸着",
+        GeneralKeyHints => "起動時のショートカット表示",
+        GeneralColorPicker => "画面の色取得と拡大鏡",
         GeneralOpenLogFolder => "長い撮影ログ（パスワードなし）",
         GeneralOpenLogFolderBtn => "ログフォルダーを開く",
         LanguageFollowSystem => "システムに従う",
@@ -48,6 +50,7 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         ToolLine => "直線",
         ToolEllipse => "楕円",
         ToolFreehand => "手描き",
+        ToolWatermark => "透かし",
 
         SlotColor1 => "色 1",
         SlotColor2 => "色 2",
@@ -142,6 +145,9 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         AboutLicenses => "サードパーティライセンス",
         AboutCheckUpdate => "バージョン更新",
         AboutAutoCheck => "起動時に自動チェック",
+        UpdateModeOff => "オフ",
+        UpdateModeNotify => "確認して通知",
+        UpdateModeSilent => "バックグラウンドで自動更新",
         AboutReward => "プロジェクトを支援",
         AboutRewardLine1 => "趣味の時間で開発・維持しています：",
         AboutRewardLine2 => "OS の変更への追従、バグ修正、機能追加。",
@@ -167,6 +173,25 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         WindowCreateFailed => "設定ウィンドウの作成に失敗しました：{e}",
         AutostartFailed => {
             "自動起動の設定に失敗しました：タスクスケジューラのタスクを作成または削除できません。\nグループポリシーで制限されていないか、このアカウントにタスクの管理権限があるかを確認してください。"
+        }
+        AutostartNotApplied => {
+            "自動起動を設定できませんでした：\n{reason}\n\nよくある原因：セキュリティソフトがスタートアップを無効にした、またはプログラムの場所が変わった。一度オフにしてから再度オンにすると、現在のパスで作り直せます。"
+        }
+        AutostartStillEnabled => {
+            "自動起動を無効にできませんでした。現在も有効です：\n{reason}\n\n完全に無効にするには、タスクスケジューラで airsnip という名前のタスクを手動で削除してください。"
+        }
+        AutostartStateNotSet => "オフ（タスクなし）",
+        AutostartStateOk => "オン（タスクは準備完了、パス一致）",
+        AutostartStateDisabled => "タスクが無効化されています（セキュリティソフトに妨げられた可能性）",
+        AutostartStatePathMismatch => "タスクのパスが無効です（タスクは {actual}、現在は {expected}）",
+        AutostartStateNoLogonTrigger => "タスクに「ログオン時」のトリガーがありません",
+        AutostartStateNoCommand => "タスクに有効な起動コマンドがありません",
+        AutostartStateQueryFailed => {
+            "タスクの状態を取得できません（グループポリシーで制限されているか、このアカウントにタスクの参照権限がない可能性）"
+        }
+        AutostartStateNoExePath => "現在のプログラムパスを取得できないため、自動起動タスクを書き込みませんでした",
+        AutostartStateCommandFailed => {
+            "タスクを作成または削除できません（グループポリシーで制限されているか、このアカウントに管理権限がない可能性）"
         }
     }
 }

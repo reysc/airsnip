@@ -10,7 +10,8 @@
 //! `objedit` 对象手柄与拖动缩放、`wheel` 滚轮调属性、`font` 字体设置与字体面板、`annotate` 标注与输出、
 //! `delete` 选中对象的单独删除、`toolbar` 工具栏、`ui` 按显示器 DPI 的界面缩放、`opts` 启动参数、`recapture` 再次截图（issue #118）。
 //! 按下优先级（ADR 0023 / ADR 0036）见 `pick::pick_target`：手柄 > 曲线控制柄 > 选区手柄
-//! > 空格移动选区 > （移动态）对象 / 选区平移 > Ctrl + 对象 > 选中对象框边 > 对象内部（绘制）> 空白绘制。
+//! > 空格移动选区 > （移动态）对象 / 选区平移 > Ctrl + 可复制对象（复制，ADR 0062）/ 水印移动 >
+//! 选中对象框边 > 对象内部（绘制）> 空白绘制。
 
 mod annotate;
 mod badgemenu;
@@ -21,14 +22,17 @@ mod delete;
 mod fade;
 mod font;
 pub(crate) mod geometry;
+mod hints;
 mod ime;
 mod init;
 mod interaction;
 mod linemenu;
+mod monitors;
 mod number_edit;
 mod objedit;
 mod opts;
 mod pick;
+pub(crate) mod picker;
 mod pin_edit;
 mod quicksave;
 mod quickselect;
@@ -45,6 +49,10 @@ mod toast;
 pub(crate) mod toolbar;
 pub(crate) mod ui;
 mod uia;
+mod water;
+mod water_edit;
+mod water_preview;
+mod water_slider;
 mod wheel;
 mod wndproc;
 
@@ -100,6 +108,10 @@ pub struct Overlay {
     snap: snap::Snap,
     /// 控件级捕捉（CAP-6 二级 / ADR 0039）：在整窗吸附上再下钻到 UIA 子控件。
     control_snap: bool,
+    /// 首屏快捷键提示（ADR 0057，issue #271）：没有选区时在屏幕左侧列出此刻能按的键。
+    key_hints: bool,
+    /// 提示的运行态：矩形 / 落脚角 / 让位过渡 / 上次鼠标位置。
+    hints: hints::Hints,
     /// 控件级捕捉的运行态（worker 线程 / 请求代次 / 熔断）。
     uia: uia::Uia,
     /// 淡入进度（帧数，`fade::STEPS` 即完成）：一次性定时器链的状态（`fade`）。
@@ -114,8 +126,13 @@ pub struct Overlay {
     fullscreen_key: u32,
     /// 上次区域键（ADR 0040，默认 R）：复用本次运行的上次框选区域，仅无选区时生效。
     last_area_key: u32,
+    /// 再次截图键与修饰键（issue #118）：首屏提示要列它（ADR 0057），键名读配置。
+    recapture_key: u32,
+    recapture_modifiers: u32,
     /// 保存 / 快速保存的运行时状态（OUT-2 / ADR 0041）：键位、配置、在途与轻提示。
     quick: quicksave::QuickSave,
+    /// 复制到剪贴板的在途标记（OUT-1）：true 时覆盖层等 `WM_COPY_DONE` 再关。
+    copy_pending: bool,
     /// 工具栏可见性（EDT-16）：逐元素显隐；隐藏的工具 / 按钮不绘制，但快捷键与输出行为照旧。
     visibility: crate::settings::ToolbarConfig,
     /// 有未保存标注时取消先确认（OUT-3 / ADR 0027，设置项，issue #120）。
@@ -126,6 +143,12 @@ pub struct Overlay {
     cancel_hint: Option<cancel_hint::CancelHint>,
     /// 贴图键（覆盖层内按下贴选区，默认 F3；设置面板可改，ADR 0019）。
     pin_key: u32,
+    /// 屏幕吸色（issue #255 / ADR 0055）：移动态下在光标旁显示准心处的色值。
+    picker: picker::Picker,
+    /// 取色器是否启用（issue #281）：关掉后移动态不显示浮层。
+    color_picker: bool,
+    /// 水印状态（EDT-23）：**不跨截图记忆**，每次都是初始值（见 `water::WaterState::default`）。
+    water: water::WaterState,
     /// 保存偏好（OUT-2）：文件名模板、上次格式与上次目录。
     save: crate::settings::SavePrefs,
     /// 当前色块下标（0..SWATCH_COUNT，EDT-7）：`SOLID_COUNT` 及以上是渐变色块（EDT-19）。
@@ -162,6 +185,8 @@ pub struct Overlay {
     font_list: Option<toolbar::fontlist::FontPanel>,
     /// 展开中的取色面板（EDT-7，issue #73；双击色块打开）。
     color_panel: Option<toolbar::colorpanel::ColorPanel>,
+    /// 拖动中的水印滑杆（EDT-23）：透明度 / 间距，松手归档为一步撤销。
+    water_drag: Option<water_slider::Drag>,
     /// 取色拖动中是否已为选中对象开启撤销快照（按下时 `doc.begin`，松手归档，issue #73）。
     color_edit: bool,
     /// 取色拖动开始时选中对象的颜色（判断松手时是否真的变化）。
@@ -171,6 +196,8 @@ pub struct Overlay {
     draft: Option<Object>,
     /// 按下但还没决定是「画」还是「选中」的点击（ADR 0023）：对象内部与选区内空白都先记一笔。
     pending_click: Option<interaction::PendingClick>,
+    /// Ctrl + 按下可复制对象后的待定状态（issue #304 / ADR 0062）：拖出阈值才克隆副本。
+    pending_copy: Option<interaction::PendingCopy>,
     /// 上次左键按下是否启动了选区内空白绘制（双击完成截图判据，M3）。
     /// 不用 `draft.is_some()`：双击第一击的草稿会在弹起时被提交/丢弃。
     pub down_started_draw: bool,
@@ -188,6 +215,8 @@ pub struct Overlay {
     text_edit: Option<TextEdit>,
     /// 当前工具栏布局（选区存在时才有）。
     bar: Option<toolbar::Toolbar>,
+    /// 最近一次工具栏的高度（issue #254）：拖拽期间工具栏不画，尺寸提示仍按它避让，松手后位置不跳。
+    bar_h: i32,
     /// 悬浮提示状态（EDT-10）：悬停目标、延迟定时器与已弹气泡。
     tip: toolbar::tip::Tip,
     pub hwnd: HWND,

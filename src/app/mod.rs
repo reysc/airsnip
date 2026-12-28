@@ -18,7 +18,7 @@ mod wndproc;
 
 use std::sync::atomic::AtomicBool;
 
-use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError, HINSTANCE, HWND, LPARAM, WPARAM};
+use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError, HINSTANCE, HWND, LPARAM, POINT, RECT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -26,6 +26,31 @@ use windows::core::{PCWSTR, w};
 
 use crate::settings::Config;
 use wndproc::create_message_window;
+
+/// 点所在显示器的工作区（已排除任务栏）。
+///
+/// 多屏场景下**不能**用 `GetSystemMetrics(SM_CXSCREEN/SM_CYSCREEN)`：那两个永远返回主屏，
+/// 副屏上弹菜单/窗口时会被 clamp 拽回主屏。托盘菜单与设置窗口的定位都走这里。
+pub(crate) fn work_area_at(x: i32, y: i32) -> RECT {
+    use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint};
+    unsafe {
+        let mon = MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST);
+        let mut info = MONITORINFO {
+            cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+            ..Default::default()
+        };
+        if GetMonitorInfoW(mon, &mut info).as_bool() {
+            info.rcWork
+        } else {
+            RECT {
+                left: 0,
+                top: 0,
+                right: GetSystemMetrics(SM_CXSCREEN),
+                bottom: GetSystemMetrics(SM_CYSCREEN),
+            }
+        }
+    }
+}
 
 /// 消息窗口类名（`FindWindowW` 唤起已有实例时用到）。
 pub const WINDOW_CLASS: PCWSTR = w!("airsnip.hidden");
@@ -93,6 +118,12 @@ pub fn run() -> i32 {
     }
 
     let config = Config::load();
+    // 上次静默更新已下载并通过校验的暂存包（ADR 0061 / issue #282）：
+    // 启动时兑底安装——用户若从不主动退出（开机自启常驻），这是唯一能装上的时机。
+    // 先于建窗 / 托盘 / 热键：启动替换后本进程直接退出，由脚本等本进程结束后替换并重启。
+    if config.update_mode.is_silent() && crate::update::silent::launch_if_ready() {
+        return 0;
+    }
     // 界面语言（I18N-1 / ADR 0047）：在托盘 / 热键 / 面板之前定下来，
     // 后面所有线程读同一份全局值（进程内不再变，除非用户在面板里改）。
     crate::i18n::set_current(config.language.resolve());
@@ -129,7 +160,7 @@ pub fn run() -> i32 {
     // 贴图内边框快捷键（M2b，非全局热键：仅贴图窗口聚焦时生效）
     crate::pin::set_border_key(app.config.hotkey.border_key, app.config.hotkey.border_modifiers);
     // 启动后延迟检查更新（SYS-7）：一次性定时器，不引入常驻轮询（其他性能红线不变）
-    if app.config.auto_check_update {
+    if app.config.update_mode.checks() {
         unsafe {
             SetTimer(Some(hwnd), TIMER_UPDATE_CHECK, UPDATE_CHECK_DELAY_MS, None);
         }
@@ -176,6 +207,12 @@ fn acquire_single_instance() -> bool {
 /// 程序主图标资源（app.rc 中的 ID=1）。
 pub fn icon_resource() -> PCWSTR {
     PCWSTR::from_raw(1 as *const u16)
+}
+
+/// 主窗口句柄（后台线程弹错误框时当 owner）。
+/// 不挂 owner 的 `MessageBoxW` 是一个无主窗口，既不置前也关不掉。
+pub fn main_window() -> Option<HWND> {
+    unsafe { FindWindowW(WINDOW_CLASS, None) }.ok()
 }
 
 /// 弹消息框（UTF-8 → UTF-16 缓冲随调用存活，避免临时指针悬垂）。

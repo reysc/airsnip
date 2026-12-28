@@ -77,10 +77,16 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARA
             overlay.apply_cursor_at(x, y);
             // 悬浮提示（EDT-10）：悬停目标变化时重设定时器
             overlay.on_tip_hover(x, y);
+            // 屏幕吸色（issue #255 / ADR 0055）：移动态下采样准心处颜色并重绘浮层。
+            // 只有采样点 / 颜色 / 浮层矩形变了才重绘（同一像素内移动直接跳过）。
+            overlay.on_picker_move(x, y);
+            // 首屏快捷键提示：鼠标压上去就隐藏（ADR 0057，无动画）
+            overlay.track_hints(x, y);
             LRESULT(0)
         }
         // 定时器全靠 wparam 区分用途（ID 唯一性由 `tests::timer_ids_are_unique` 守门）：
-        // 提示 2 / 二次确认 3 / 淡入 4 / 候选框过渡 5 / 快速保存提示 6
+        // 提示 2 / 二次确认 3 / 淡入 4 / 候选框过渡 5 / 快速保存提示 6 / 水印字号预览 7
+        // / 复制等待 8 / 空结果补查 9
         WM_TIMER => {
             match wparam.0 {
                 id if id == super::toolbar::tip::TIMER_ID => overlay.on_tip_timer(),
@@ -88,6 +94,10 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARA
                 id if id == toast::TIMER_ID => overlay.on_toast_timer(),
                 id if id == super::fade::TIMER_ID => overlay.on_fade_timer(),
                 id if id == super::snap::ANIM_TIMER_ID => overlay.on_snap_anim_timer(),
+                id if id == super::snap::RETRY_TIMER_ID => overlay.on_retry_timer(),
+                id if id == super::water_preview::TIMER_ID => overlay.on_water_preview_timer(),
+                // 复制到剪贴板的「等回包」超时（OUT-1）：回包丢了也要能退出截图
+                id if id == super::annotate::COPY_WAIT_TIMER_ID => overlay.on_copy_wait_timeout(),
                 _ => return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
             }
             LRESULT(0)
@@ -95,6 +105,11 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARA
         // 快速保存回包（OUT-2 / ADR 0041）：后台线程写完盘了
         quicksave::WM_QUICK_SAVED => {
             overlay.on_quick_saved();
+            LRESULT(0)
+        }
+        // 复制到剪贴板回包（OUT-1）：后台线程写完了，这时关闭覆盖层用户就能粘到本次内容
+        super::annotate::WM_COPY_DONE => {
+            overlay.on_copy_done();
             LRESULT(0)
         }
         WM_LBUTTONUP => {
@@ -212,13 +227,16 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARA
         }
         WM_KEYUP => {
             let vk = wparam.0 as u32;
-            // 空格松开：光标回到按当前位置判定的形状
-            if vk == 0x20 {
+            // 空格 / Ctrl 松开：光标回到按当前位置判定的形状（Ctrl 复制光标见 ADR 0062）
+            if vk == 0x20 || vk == 0x11 || vk == 0xA2 || vk == 0xA3 {
                 overlay.apply_cursor_now(hwnd);
             } else if vk == VK_SNAPSHOT.0 as u32 {
                 // PrintScreen 系统只派发松键消息、没有 WM_KEYDOWN（#67）
                 overlay.on_aux_key(vk);
             }
+            // 取色态下 Shift 松开 = 切换色值格式（issue #255 / ADR 0055）。
+            // 放松键而不是按下：`WM_KEYDOWN` 对 Shift 会持续自动重复，按住不放会疯狂切。
+            keydown::on_keyup(overlay, vk);
             LRESULT(0)
         }
         // 鼠标中键 / 侧键当热键（ADR 0019）：长截图键 / 贴选区 / 工具切换键绑到它们时直接生效
@@ -259,7 +277,10 @@ mod tests {
             ("cancel_hint", crate::overlay::cancel_hint::TIMER_ID),
             ("fade", crate::overlay::fade::TIMER_ID),
             ("snap_anim", crate::overlay::snap::ANIM_TIMER_ID),
+            ("snap_retry", crate::overlay::snap::RETRY_TIMER_ID),
             ("toast", crate::overlay::toast::TIMER_ID),
+            ("water_preview", crate::overlay::water_preview::TIMER_ID),
+            ("copy_wait", crate::overlay::annotate::COPY_WAIT_TIMER_ID),
         ];
         for (i, (name_a, va)) in ids.iter().enumerate() {
             for (name_b, vb) in &ids[i + 1..] {

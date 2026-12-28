@@ -127,6 +127,11 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                 unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
             }
         }
+        WM_QUERYENDSESSION => {
+            // 系统关机 / 注销：标记后交给默认处理（不在此启动替换脚本，否则会被强行终止）
+            crate::update::silent::mark_shutdown();
+            unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
+        }
         WM_DESTROY => {
             unsafe { PostQuitMessage(0) };
             LRESULT(0)
@@ -263,6 +268,11 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                 // 本次改过徽标形态的话，记住它（EDT-20，issue #186）
                 if let Some(mark) = crate::editor::badge_take() {
                     app.config.badge_mark = mark;
+                    changed = true;
+                }
+                // 本次切过取色格式的话，记住它（issue #255）：批量取色不必每次重切
+                if let Some(f) = crate::overlay::picker::format_take() {
+                    app.config.picker_format = f;
                     changed = true;
                 }
                 if changed {

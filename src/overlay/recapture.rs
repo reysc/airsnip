@@ -61,6 +61,10 @@ impl Overlay {
         self.first_paint = true;
         let (w, h) = (self.display.width() as i32, self.display.height() as i32);
         self.repaint(SelRect { x: 0, y: 0, w, h });
+        // 整屏重绘时 `hints.rect` 已经被 `reset_interaction` 清掉（没画提示），
+        // 重新落位并补一次局部重绘，让它回到「刚打开覆盖层」的样子。
+        // **这一下不能省**：上面那次整屏 `repaint` 跑的时候提示还不存在，指望着它“顺带画回”是不成立的。
+        self.sync_hints();
         self.apply_cursor_now(self.hwnd);
     }
 
@@ -90,13 +94,19 @@ impl Overlay {
             let _ = KillTimer(Some(self.hwnd), super::toast::TIMER_ID);
             // 候选过渡（ADR 0039）：`snap` 已重建，定时器一并停（否则会空跑一帧）
             let _ = KillTimer(Some(self.hwnd), super::snap::ANIM_TIMER_ID);
+            // 空结果补查（issue #269）：`snap` 已重建，待命的那一次不要再跑
+            let _ = KillTimer(Some(self.hwnd), super::snap::RETRY_TIMER_ID);
+            // 水印字号的低分辨率预览（EDT-23）停了，但分辨率必须恢复全质量
+            let _ = KillTimer(Some(self.hwnd), super::water_preview::TIMER_ID);
         }
+        crate::render::set_low_res_preview(false);
         // 标注与选区：全部清空，回到「框选」阶段
         self.doc = Document::new();
         // ADR 0036：新会话回到移动态（工具不记忆）
         self.mode = crate::editor::Mode::Move;
         self.draft = None;
         self.pending_click = None;
+        self.pending_copy = None;
         self.down_started_draw = false;
         self.selected = None;
         self.ctrl_drag = None;
@@ -106,6 +116,9 @@ impl Overlay {
         // 窗口吸附（CAP-6 / ADR 0037）：旧候选作废（整屏重绘会一并擦掉）
         self.snap = super::snap::Snap::default();
         self.bar = None;
+        // 首屏快捷键提示（ADR 0057）：重新截图 = 回到「刚打开、还没框选」，提示也要重新出现。
+        // 这里只重置状态（保留上次鼠标位置）；重绘后面由调用方的整屏重绘 + `sync_hints` 负责。
+        self.reset_hints();
         self.phase = Phase::Adjusting;
         self.viewport = None;
         self.cancelled = false;

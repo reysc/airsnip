@@ -26,6 +26,8 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         GeneralDoubleClickPin => "雙擊選取區空白·貼到螢幕",
         GeneralWindowSnap => "視窗吸附",
         GeneralControlSnap => "控制項捕捉",
+        GeneralKeyHints => "首屏快捷鍵提示",
+        GeneralColorPicker => "螢幕取色與放大鏡",
         GeneralOpenLogFolder => "長截圖日誌（不含密碼，可刪）",
         GeneralOpenLogFolderBtn => "開啟日誌資料夾",
         LanguageFollowSystem => "跟隨系統",
@@ -47,6 +49,7 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         ToolLine => "直線",
         ToolEllipse => "橢圓",
         ToolFreehand => "手繪",
+        ToolWatermark => "浮水印",
 
         SlotColor1 => "顏色1",
         SlotColor2 => "顏色2",
@@ -137,6 +140,9 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         AboutLicenses => "第三方授權",
         AboutCheckUpdate => "版本更新",
         AboutAutoCheck => "啟動時自動檢查",
+        UpdateModeOff => "關閉",
+        UpdateModeNotify => "僅檢查並提示",
+        UpdateModeSilent => "後台靜默更新",
         AboutReward => "贊助專案",
         AboutRewardLine1 => "功能都是業餘時間開發和維護的：",
         AboutRewardLine2 => "跟進系統改動、修 bug、加新功能。",
@@ -163,5 +169,20 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         AutostartFailed => {
             "開機自啟設定失敗：無法建立或刪除工作排程。\n請檢查是否被系統策略限制，或確認目前帳戶有權限管理工作排程。"
         }
+        AutostartNotApplied => {
+            "開機自啟沒設定成功：\n{reason}\n\n常見原因：安全軟體停用了啟動項，或程式換了位置。可以再關一次再打開，按目前路徑重建。"
+        }
+        AutostartStillEnabled => {
+            "開機自啟沒能關閉，現在仍然開著：\n{reason}\n\n如果要完全關閉，請在工作排程器裡手動刪除名為 airsnip 的工作。"
+        }
+        AutostartStateNotSet => "關（無工作排程）",
+        AutostartStateOk => "開（工作就緒，路徑一致）",
+        AutostartStateDisabled => "工作被停用（可能被安全軟體攔截）",
+        AutostartStatePathMismatch => "工作路徑失效（工作記的是 {actual}，目前是 {expected}）",
+        AutostartStateNoLogonTrigger => "工作缺少「登入時」觸發程序",
+        AutostartStateNoCommand => "工作中沒有可用的啟動命令",
+        AutostartStateQueryFailed => "工作狀態查不到（可能被系統策略限制或該帳戶無權查詢工作排程）",
+        AutostartStateNoExePath => "拿不到目前程式路徑，未寫入自啟工作",
+        AutostartStateCommandFailed => "無法建立或刪除工作排程（可能被系統策略限制或該帳戶無權管理）",
     }
 }

@@ -39,12 +39,15 @@ impl App {
             1 << 20,
             &crate::overlay::toolbar::Shown {
                 vis: &self.config.toolbar,
-                text_row: true,
+                second: crate::overlay::toolbar::SecondRow::Text,
                 show_output: false,
                 // 贴图编辑模式选区锁定：没有「移动」按钮
                 show_move: false,
+                hidden: false,
             },
             ui,
+            // 探测只量与贴图同尺寸的工具栏有多宽：`probe` 是客户区坐标，没有屏幕可查
+            None,
         );
         let (margin, offset) = (ui.px(4.0), ui.px(8.0));
         let (content_w, content_h) = (cw as i32, ch as i32);
@@ -111,10 +114,15 @@ impl App {
             // 贴图编辑模式选区锁定（ADR 0028），吸附天然不生效；照配置传即可
             window_snap: self.config.window_snap,
             control_snap: self.config.control_snap,
+            // 贴图编辑操作提示（issue #302）：编辑时在屏幕左下角另开独立浮窗，开关照配置传即可
+            key_hints: self.config.key_hints,
+            // 贴图编辑模式选区锁定，取色浮层同样天然不出现（`picker_shown`），照配置传即可
+            color_picker: self.config.color_picker,
             colors: self.config.swatch_colors,
             color_index: self.config.color_index,
             line_style: self.config.line_style,
             badge_mark: self.config.badge_mark,
+            picker_format: self.config.picker_format,
             save: crate::settings::SavePrefs {
                 name_style: self.config.name_style,
                 // 贴图「另存为」也用同一份模板预填文件名（OUT-2 / ADR 0041）

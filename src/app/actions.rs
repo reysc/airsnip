@@ -54,6 +54,10 @@ impl App {
             // 窗口吸附（CAP-6 / ADR 0037，issue #62）：0.12 新增，默认开
             window_snap: self.config.window_snap,
             control_snap: self.config.control_snap,
+            // 首屏快捷键提示（ADR 0057，issue #271）：默认开
+            key_hints: self.config.key_hints,
+            // 屏幕吸色（issue #255 / ADR 0055，issue #281 加开关）：默认开
+            color_picker: self.config.color_picker,
             // 色块颜色（EDT-7，issue #73 后续）：可逐个双击改写
             colors: self.config.swatch_colors,
             // 上次选中的色块（含渐变）：下次截图沿用（EDT-19）
@@ -62,6 +66,7 @@ impl App {
             line_style: self.config.line_style,
             // 新建徽标的形态（EDT-20，issue #186）：来自配置，缺省为自动编号
             badge_mark: self.config.badge_mark,
+            picker_format: self.config.picker_format,
             // 命名模板与上次保存格式/目录（OUT-2）：保存对话框预填文件名与初始位置
             save: crate::settings::SavePrefs {
                 name_style: self.config.name_style,
@@ -77,6 +82,7 @@ impl App {
         };
         // 长截图完成后也要弹同一个对话框（「另存为」入口）
         let longshot_save = opts.save.clone();
+        let pin_key = self.config.hotkey.pin_key;
         let ui_scale = opts.ui_scale;
         let palette = opts.palette;
         std::thread::spawn(move || {
@@ -87,7 +93,18 @@ impl App {
                     let result = crate::overlay::run(screen, opts, hinstance, main_hwnd);
                     // M4：工具栏长截图按钮 / 长截图键返回视口选区，进入长截图拼接。
                     if let crate::overlay::OverlayResult::Viewport((x, y, w, h)) = result {
-                        crate::longshot::run(x, y, w, h, hinstance, max_height, palette, ui_scale, longshot_save);
+                        crate::longshot::run(
+                            x,
+                            y,
+                            w,
+                            h,
+                            hinstance,
+                            max_height,
+                            palette,
+                            ui_scale,
+                            longshot_save,
+                            pin_key,
+                        );
                     }
                 }
                 Err(e) => message_box(
@@ -166,8 +183,10 @@ impl App {
     }
 
     /// 启动后静默检查更新（SYS-7）：失败不打扰用户（国内网络下加速站挂掉是常态）。
+    /// 更新模式（ADR 0061）：`notify` 仅提示，`silent` 后台下载并暂存（退出时替换）。
     pub fn check_update_silently(&mut self) {
         let skipped = self.config.skipped_version.clone();
-        crate::update::check::check_in_background(skipped);
+        let silent = self.config.update_mode.is_silent();
+        crate::update::check::check_in_background(skipped, silent);
     }
 }

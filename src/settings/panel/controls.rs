@@ -148,6 +148,7 @@ pub enum RowId {
     ToolEllipse,
     /// 工具切换键：手绘自由笔画（EDT-15）。
     ToolFreehand,
+    ToolWatermark,
     /// 无修饰键风险提示（只读）。
     Widenote,
     /// 一键恢复默认快捷键（SYS-2，快捷键页底部）。
@@ -160,6 +161,10 @@ pub enum RowId {
     WindowSnap,
     /// 控件级捕捉（CAP-6 二级 / ADR 0039）：在整窗吸附上再下钻到 UIA 子控件。
     ControlSnap,
+    /// 首屏快捷键提示（ADR 0057，issue #271）：没有选区时在屏幕左侧列按键。
+    KeyHints,
+    /// 屏幕吸色（issue #281）：移动态光标旁显示取色浮层；关掉后不显示（`C` / `Shift` / 方向键微调一并失效）。
+    ColorPicker,
     /// 打开日志文件夹（SYS-9 / ADR 0046）：长截图日志常开，用户只需把文件取出来；
     /// 按钮行为复用 `output::quick::open_folder`。
     OpenLogFolder,
@@ -510,6 +515,8 @@ mod tests {
                     RowId::DoubleClick,
                     RowId::WindowSnap,
                     RowId::ControlSnap,
+                    RowId::KeyHints,
+                    RowId::ColorPicker,
                     RowId::OpenLogFolder,
                 ],
                 Section::Hotkeys => {
