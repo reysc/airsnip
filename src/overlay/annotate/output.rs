@@ -4,7 +4,8 @@
 
 use std::sync::Mutex;
 
-use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+use windows::Win32::Foundation::{GlobalFree, HWND, LPARAM, WPARAM};
+use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
 use windows::Win32::UI::WindowsAndMessaging::{
     KillTimer, MB_ICONERROR, MB_OK, PostMessageW, SetTimer, WM_APP, WM_CLOSE,
 };
